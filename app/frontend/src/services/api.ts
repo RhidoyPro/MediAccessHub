@@ -6,7 +6,7 @@ class ApiService {
 
   constructor() {
     this.api = axios.create({
-      baseURL: process.env.REACT_APP_API_URL || 'http://localhost:5001/api',
+      baseURL: 'https://mediaccesshub-backend.onrender.com/api',
       timeout: 30000, // Increased timeout to 30 seconds for better reliability
       headers: {
         'Content-Type': 'application/json',
