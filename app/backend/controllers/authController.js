@@ -136,8 +136,10 @@ const login = async (req, res) => {
 
     const { email, password } = req.body;
 
+    console.log('Login attempt:', email);
     // Find user and include password
     const user = await User.findOne({ email }).select('+password');
+    console.log('User fetched:', user ? user.email : 'none');
 
     if (!user) {
       return res.status(401).json({
@@ -173,6 +175,7 @@ const login = async (req, res) => {
 
     // Check password
     const isPasswordValid = await user.comparePassword(password);
+    console.log('Password valid?', isPasswordValid);
     if (!isPasswordValid) {
       return res.status(401).json({
         status: 'error',
@@ -181,7 +184,7 @@ const login = async (req, res) => {
     }
 
     // Track login history
-    const ipAddress = req.headers['x-forwarded-for'] || req.connection.remoteAddress || req.ip;
+    const ipAddress = req.headers['x-forwarded-for'] || (req.connection && req.connection.remoteAddress) || req.ip || 'unknown';
     const userAgent = req.headers['user-agent'] || 'Unknown';
     
     user.loginHistory = user.loginHistory || [];
@@ -198,11 +201,27 @@ const login = async (req, res) => {
     }
     
     user.lastLogin = new Date();
-    await user.save();
+    console.log('About to save user with updated loginHistory...');
+    try {
+      await user.save();
+      console.log('User saved successfully');
+    } catch (saveError) {
+      console.error('Error saving user:', saveError.message);
+      throw saveError;
+    }
 
     // Generate tokens
-    const token = generateUserToken(user);
-    const refreshToken = generateRefreshToken(user);
+    console.log('Generating tokens...');
+    let token, refreshToken;
+    try {
+      token = generateUserToken(user);
+      console.log('User token generated');
+      refreshToken = generateRefreshToken(user);
+      console.log('Refresh token generated');
+    } catch (tokenError) {
+      console.error('Error generating tokens:', tokenError.message);
+      throw tokenError;
+    }
 
     // Remove password from response
     user.password = undefined;
@@ -217,11 +236,12 @@ const login = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('Login error:', error.stack || error);
     res.status(500).json({
       status: 'error',
       message: 'Server error during login',
-      ...(process.env.NODE_ENV === 'development' && { error: error.message })
+      error: error.message,
+      errorName: error.name
     });
   }
 };
